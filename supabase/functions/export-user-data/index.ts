@@ -1,14 +1,33 @@
 // ISO/IEC 27701 Data Portability Endpoint: exports all user-owned data as JSON
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-};
+const ALLOWED_ORIGINS = new Set([
+  'https://kuota.valkery.com.ar',
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+]);
+
+function getCorsHeaders(req: Request) {
+  const origin = req.headers.get('Origin') ?? '';
+  const allowOrigin = ALLOWED_ORIGINS.has(origin) ? origin : 'https://kuota.valkery.com.ar';
+  return {
+    'Access-Control-Allow-Origin': allowOrigin,
+    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+    'Vary': 'Origin',
+  };
+}
 
 Deno.serve(async (req) => {
+  const corsHeaders = getCorsHeaders(req);
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
+  }
+
+  if (req.method !== 'POST' && req.method !== 'GET') {
+    return new Response(JSON.stringify({ error: 'Method not allowed' }), {
+      status: 405,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    });
   }
 
   try {
@@ -51,11 +70,13 @@ Deno.serve(async (req) => {
       salaryMonthStates,
       paymentSpaces,
       spaceInvites,
+      households,
+      householdMembers,
       monthlyBalances,
       paymentAllocations,
       auditLogs,
     ] = await Promise.all([
-      supabase.from('profiles').select('*').single(),
+      supabase.from('profiles').select('*').maybeSingle(),
       supabase.from('payment_methods').select('*'),
       supabase.from('payment_dates').select('*'),
       supabase.from('payment_date_cards').select('*'),
@@ -71,15 +92,48 @@ Deno.serve(async (req) => {
       supabase.from('salary_month_states').select('*'),
       supabase.from('payment_spaces').select('*'),
       supabase.from('space_invites').select('*'),
+      supabase.from('households').select('*'),
+      supabase.from('household_members').select('*'),
       supabase.from('monthly_balances').select('*'),
       supabase.from('payment_allocations').select('*'),
-      supabase.from('audit_logs').select('*').order('created_at', { ascending: false }).limit(500),
+      supabase.from('audit_logs').select('*').order('created_at', { ascending: false }).limit(2000),
     ]);
+
+    const queryErrors = [
+      profile,
+      paymentMethods,
+      paymentDates,
+      paymentDateCards,
+      workMonths,
+      workEntries,
+      expensePlans,
+      expenseInstallments,
+      fixedExpenseValues,
+      fixedExpenseCardOverrides,
+      incomeItems,
+      sideJobs,
+      sideJobEntries,
+      salaryMonthStates,
+      paymentSpaces,
+      spaceInvites,
+      households,
+      householdMembers,
+      monthlyBalances,
+      paymentAllocations,
+      auditLogs,
+    ]
+      .filter((r) => r.error)
+      .map((r) => r.error!.message);
+
+    if (queryErrors.length > 0) {
+      console.error('[export-user-data] partial query errors:', queryErrors);
+    }
 
     const payload = {
       exported_at: new Date().toISOString(),
       user_id: user.id,
       email: user.email,
+      partial_warnings: queryErrors.length > 0 ? queryErrors.length : 0,
       profile: profile.data,
       payment_methods: paymentMethods.data ?? [],
       payment_dates: paymentDates.data ?? [],
@@ -96,6 +150,8 @@ Deno.serve(async (req) => {
       salary_month_states: salaryMonthStates.data ?? [],
       payment_spaces: paymentSpaces.data ?? [],
       space_invites: spaceInvites.data ?? [],
+      households: households.data ?? [],
+      household_members: householdMembers.data ?? [],
       monthly_balances: monthlyBalances.data ?? [],
       payment_allocations: paymentAllocations.data ?? [],
       audit_logs: auditLogs.data ?? [],
@@ -106,11 +162,12 @@ Deno.serve(async (req) => {
       headers: {
         ...corsHeaders,
         'Content-Type': 'application/json',
-        'Content-Disposition': `attachment; filename="gastos-export-${user.id}.json"`,
+        'Content-Disposition': `attachment; filename="kuota-export-${user.id}.json"`,
       },
     });
   } catch (err) {
-    return new Response(JSON.stringify({ error: String(err) }), {
+    console.error('[export-user-data] internal error:', err);
+    return new Response(JSON.stringify({ error: 'Internal server error' }), {
       status: 500,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
