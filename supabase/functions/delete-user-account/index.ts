@@ -46,6 +46,12 @@ Deno.serve(async (req) => {
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
     );
 
+    const { data: avatarFiles } = await adminClient.storage.from('avatars').list(user.id);
+    if (avatarFiles && avatarFiles.length > 0) {
+      const paths = avatarFiles.map((f) => `${user.id}/${f.name}`);
+      await adminClient.storage.from('avatars').remove(paths);
+    }
+
     const { error: deleteError } = await adminClient.auth.admin.deleteUser(user.id);
     if (deleteError) {
       return new Response(JSON.stringify({ error: deleteError.message }), {

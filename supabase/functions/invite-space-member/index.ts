@@ -19,12 +19,41 @@ Deno.serve(async (req) => {
       });
     }
 
-    const { invitedEmail, spaceName, inviterName, redirectTo } = await req.json();
+    const userClient = createClient(
+      Deno.env.get('SUPABASE_URL') ?? '',
+      Deno.env.get('SUPABASE_ANON_KEY') ?? '',
+      { global: { headers: { Authorization: authHeader } } },
+    );
+
+    const { data: { user }, error: userError } = await userClient.auth.getUser();
+    if (userError || !user) {
+      return new Response(JSON.stringify({ error: 'Unauthorized' }), {
+        status: 401,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
+    const { invitedEmail, spaceId, spaceName, inviterName, redirectTo } = await req.json();
     if (!invitedEmail) {
       return new Response(JSON.stringify({ error: 'invitedEmail is required' }), {
         status: 400,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
+    }
+
+    if (spaceId) {
+      const { data: ownedSpace, error: spaceError } = await userClient
+        .from('payment_spaces')
+        .select('id')
+        .eq('id', spaceId)
+        .eq('owner_id', user.id)
+        .maybeSingle();
+      if (spaceError || !ownedSpace) {
+        return new Response(JSON.stringify({ error: 'Forbidden: not space owner' }), {
+          status: 403,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
     }
 
     const supabaseAdmin = createClient(

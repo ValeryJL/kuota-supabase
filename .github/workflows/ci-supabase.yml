@@ -62,3 +62,4 @@ jobs:
         run: |
           supabase functions deploy export-user-data
           supabase functions deploy delete-user-account
+          supabase functions deploy invite-space-member
