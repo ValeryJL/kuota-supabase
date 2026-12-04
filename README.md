@@ -1,11 +1,22 @@
 # Kuota Supabase (Backend)
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](./LICENSE)
+[![CI/CD Supabase](https://github.com/ValeryJL/kuota-supabase/actions/workflows/ci-supabase.yml/badge.svg)](https://github.com/ValeryJL/kuota-supabase/actions/workflows/ci-supabase.yml)
 [![Web App](https://img.shields.io/badge/Web-kuota.valkery.com.ar-10B981?style=flat-square)](https://kuota.valkery.com.ar)
+
+[![Create Supabase Project](https://img.shields.io/badge/Supabase-Crear_Proyecto-3ECF8E?style=for-the-badge&logo=supabase&logoColor=white)](https://supabase.com/dashboard/new)
 
 Backend PostgreSQL, Row Level Security (RLS), funciones/triggers, Edge Functions (Deno) y pruebas de seguridad pgTAP para el ecosistema **Kuota**.
 
-## Ecosistema Kuota
+## Arquitectura del Ecosistema
+
+```mermaid
+flowchart LR
+  Web["kuota-web (React + Vite)"] -->|Auth + PostgREST| SB["Supabase API Gateway"]
+  Android["kuota-android (Kotlin)"] -->|Auth + PostgREST| SB
+  SB --> RLS["PostgreSQL + RLS + Triggers"]
+  SB --> EF["Edge Functions (Deno)"]
+```
 
 | Repositorio | Rol | Enlace |
 |---|---|---|
@@ -28,15 +39,18 @@ Backend PostgreSQL, Row Level Security (RLS), funciones/triggers, Edge Functions
 - **Auditoría inmutable:** Triggers en tablas críticas registrando eventos en `audit_logs` sin permisos de escritura directa para clientes.
 - **Portabilidad y supresión:** Endpoints dedicados conforme a ISO/IEC 27701 y Ley 25.326.
 
-## Comandos principales
+## Despliegue rápido en tu propio Supabase
 
 ```bash
+npx supabase link --project-ref <TU_PROJECT_REF>
 npx supabase db push --remote --yes
 npx supabase functions deploy invite-space-member --yes
 npx supabase functions deploy export-user-data --yes
 npx supabase functions deploy delete-user-account --yes
 ```
 
-## Licencia
+## Contribuir y Seguridad
 
-Distribuido bajo licencia [MIT](./LICENSE).
+- Leé [CONTRIBUTING.md](./CONTRIBUTING.md) para enviar migraciones o mejoras.
+- Reportá vulnerabilidades siguiendo [SECURITY.md](./SECURITY.md).
+- Distribuido bajo licencia [MIT](./LICENSE).
