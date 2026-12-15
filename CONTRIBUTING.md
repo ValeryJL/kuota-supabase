@@ -15,5 +15,5 @@ Thank you for contributing to **Kuota**! This repository contains the PostgreSQL
    npx supabase db lint
    npx supabase test db
    ```
-4. Open a Pull Request targeting `dev` (or `main` when promoting validated changes) describing the schema and RLS impact. Both `dev` and `main` run the CI pipeline (`supabase db lint` and `supabase test db`) on pull requests; `main` requires an approving review before merge.
+4. Open a Pull Request targeting `dev` (or `main` when promoting validated changes) describing the schema and RLS impact. Pushes to `dev` and pull requests targeting `dev` or `main` run the CI pipeline (`supabase db lint` and `supabase test db`) without deploying to production; `main` requires an approving review before merge.
 5. Never commit secrets, service-role keys, or database passwords.
