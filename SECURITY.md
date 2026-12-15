@@ -1,7 +1,7 @@
-# Política de Seguridad (`SECURITY.md`)
+# Security Policy (`SECURITY.md`)
 
-El backend **Kuota Supabase** aplica controles alineados con **IRAM-ISO/IEC 27001:2022**, **IRAM-ISO/IEC 27002:2022**, **IRAM-ISO/IEC 27701:2019** y la **Ley 25.326** (Argentina).
+The **Kuota Supabase** backend implements controls aligned with **IRAM-ISO/IEC 27001:2022**, **IRAM-ISO/IEC 27002:2022**, **IRAM-ISO/IEC 27701:2019**, and **Argentina Law 25.326** on Personal Data Protection.
 
-## Reporte responsable
+## Responsible Disclosure
 
-Si detectás un problema de RLS, escalada de privilegios o exposición en Edge Functions, reportalo de forma privada mediante **GitHub Security Advisories** (*Security → Advisories → Report a vulnerability*) sin abrir Issues públicos con detalles explotables.
+If you discover an RLS bypass, privilege escalation, or Edge Function exposure, please report it privately through **GitHub Security Advisories** (*Security → Advisories → Report a vulnerability*) without opening public Issues containing exploitable details.

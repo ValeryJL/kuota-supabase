@@ -4,11 +4,11 @@
 [![CI/CD Supabase](https://github.com/ValeryJL/kuota-supabase/actions/workflows/ci-supabase.yml/badge.svg)](https://github.com/ValeryJL/kuota-supabase/actions/workflows/ci-supabase.yml)
 [![Web App](https://img.shields.io/badge/Web-kuota.valkery.com.ar-10B981?style=flat-square)](https://kuota.valkery.com.ar)
 
-[![Create Supabase Project](https://img.shields.io/badge/Supabase-Crear_Proyecto-3ECF8E?style=for-the-badge&logo=supabase&logoColor=white)](https://supabase.com/dashboard/new)
+[![Create Supabase Project](https://img.shields.io/badge/Supabase-Create_Project-3ECF8E?style=for-the-badge&logo=supabase&logoColor=white)](https://supabase.com/dashboard/new)
 
-Backend PostgreSQL, Row Level Security (RLS), funciones/triggers, Edge Functions (Deno) y pruebas de seguridad pgTAP para el ecosistema **Kuota**.
+PostgreSQL backend, Row Level Security (RLS), database functions/triggers, Deno Edge Functions, and pgTAP security tests for the **Kuota** ecosystem.
 
-## Arquitectura del Ecosistema
+## Ecosystem Architecture
 
 ```mermaid
 flowchart LR
@@ -18,39 +18,39 @@ flowchart LR
   SB --> EF["Edge Functions (Deno)"]
 ```
 
-| Repositorio | Rol | Enlace |
+| Repository | Role | Link |
 |---|---|---|
-| **`kuota-web`** | Frontend React + Vite en Cloudflare Workers | [ValeryJL/kuota-web](https://github.com/ValeryJL/kuota-web) |
-| **`kuota-supabase`** | Base de datos, RLS y Edge Functions | [ValeryJL/kuota-supabase](https://github.com/ValeryJL/kuota-supabase) |
-| **`kuota-android`** | App nativa Android (Kotlin + Jetpack Compose) | [ValeryJL/kuota-android](https://github.com/ValeryJL/kuota-android) |
+| **`kuota-web`** | React + Vite frontend on Cloudflare Workers | [ValeryJL/kuota-web](https://github.com/ValeryJL/kuota-web) |
+| **`kuota-supabase`** | Database schema, RLS policies, and Edge Functions | [ValeryJL/kuota-supabase](https://github.com/ValeryJL/kuota-supabase) |
+| **`kuota-android`** | Native Android app (Kotlin + Jetpack Compose) | [ValeryJL/kuota-android](https://github.com/ValeryJL/kuota-android) |
 
-## Estructura
+## Repository Structure
 
-- `supabase/migrations/` (`0001` – `0021`): Esquema completo de perfiles, tarjetas, fechas de cobro, planes/cuotas, gastos fijos, índices, sueldo mensual (`salary_month_states`), trabajos aparte, espacios compartidos e historial de auditoría.
+- `supabase/migrations/` (`0001` – `0024`): Complete schema for user profiles, payment cards, pay dates, installment/fixed expense plans, inflation indices, monthly salary states (`salary_month_states`), side jobs, shared spaces, and immutable audit logs.
 - `supabase/functions/`:
-  - `invite-space-member`: Envío autenticado y autorizado de invitaciones a espacios compartidos.
-  - `export-user-data`: Exportación integral en JSON (portabilidad IRAM-ISO/IEC 27701).
-  - `delete-user-account`: Eliminación permanente de cuenta, Storage (`avatars`) y PII residual.
-- `supabase/tests/rls_security.test.sql`: Verificaciones pgTAP de RLS, funciones `SECURITY DEFINER` y vistas.
+  - `invite-space-member`: Authenticated and authorized email invitations for shared spaces.
+  - `export-user-data`: Complete JSON user data export (IRAM-ISO/IEC 27701 data portability).
+  - `delete-user-account`: Permanent account deletion, including Storage (`avatars`) and residual PII.
+- `supabase/tests/rls_security.test.sql`: pgTAP assertions verifying RLS policies, `SECURITY DEFINER` functions, and views.
 
-## Seguridad y Cumplimiento (IRAM-ISO/IEC 27001 / 27002 / 27701)
+## Security and Compliance (IRAM-ISO/IEC 27001 / 27002 / 27701)
 
-- **Aislamiento multiusuario (RLS):** Todas las tablas en `public` tienen RLS habilitado, validación de claves foráneas en `WITH CHECK` y control de roles (`owner`, `editor`, `viewer`) en espacios compartidos.
-- **Auditoría inmutable:** Triggers en tablas críticas registrando eventos en `audit_logs` sin permisos de escritura directa para clientes.
-- **Portabilidad y supresión:** Endpoints dedicados conforme a ISO/IEC 27701 y Ley 25.326.
+- **Multi-tenant isolation (RLS):** Every table in `public` has RLS enabled, foreign-key ownership checks in `WITH CHECK`, and role-based access control (`owner`, `editor`, `viewer`) for shared spaces.
+- **Immutable audit trail:** Triggers on critical tables record events in `audit_logs` with no direct client write permissions.
+- **Portability and erasure:** Dedicated endpoints compliant with ISO/IEC 27701 and Argentina Law 25.326.
 
-## Despliegue rápido en tu propio Supabase
+## Quick Deploy to Your Own Supabase Project
 
 ```bash
-npx supabase link --project-ref <TU_PROJECT_REF>
+npx supabase link --project-ref <YOUR_PROJECT_REF>
 npx supabase db push --remote --yes
 npx supabase functions deploy invite-space-member --yes
 npx supabase functions deploy export-user-data --yes
 npx supabase functions deploy delete-user-account --yes
 ```
 
-## Contribuir y Seguridad
+## Contributing and Security
 
-- Leé [CONTRIBUTING.md](./CONTRIBUTING.md) para enviar migraciones o mejoras.
-- Reportá vulnerabilidades siguiendo [SECURITY.md](./SECURITY.md).
-- Distribuido bajo licencia [MIT](./LICENSE).
+- Read [CONTRIBUTING.md](./CONTRIBUTING.md) before submitting migrations or improvements.
+- Report vulnerabilities privately following [SECURITY.md](./SECURITY.md).
+- Distributed under the [MIT](./LICENSE) license.

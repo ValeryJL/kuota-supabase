@@ -1,18 +1,19 @@
-# Cómo contribuir a Kuota Supabase
+# Contributing to Kuota Supabase
 
-¡Gracias por colaborar con **Kuota**! Este repositorio contiene las migraciones PostgreSQL, políticas RLS, Edge Functions (Deno) y tests pgTAP.
+Thank you for contributing to **Kuota**! This repository contains the PostgreSQL migrations, Row Level Security (RLS) policies, Deno Edge Functions, and pgTAP tests.
 
-## Flujo de trabajo
+## Workflow
 
-1. Creá una rama desde `dev`:
+1. Fork the repository and create a branch from `dev`:
    ```bash
-   git checkout -b feat/mi-migracion dev
+   git checkout -b feat/my-migration dev
    ```
-2. Agregá nuevas migraciones numeradas secuencialmente en `supabase/migrations/`.
-3. Validá localmente con Supabase CLI:
+2. Add new sequentially numbered migrations in `supabase/migrations/`.
+3. Validate locally with the Supabase CLI:
    ```bash
    npx supabase start
    npx supabase db lint
    npx supabase test db
    ```
-4. Abrí un Pull Request a `dev` describiendo el impacto en esquema y políticas RLS.
+4. Open a Pull Request targeting `dev` (or `main` when promoting validated changes) describing the schema and RLS impact. Both `dev` and `main` run the CI pipeline (`supabase db lint` and `supabase test db`) on pull requests; `main` requires an approving review before merge.
+5. Never commit secrets, service-role keys, or database passwords.

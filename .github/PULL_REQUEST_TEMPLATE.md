@@ -1,7 +1,7 @@
-## Descripción
-<!-- Resumí los cambios en migraciones, RLS o Edge Functions -->
+## Description
+<!-- Summarize the changes to migrations, RLS policies, or Edge Functions -->
 
 ## Checklist
-- [ ] Migración idempotente o secuencial en `supabase/migrations/`
-- [ ] RLS y `WITH CHECK` verificados para aislamiento multiusuario
-- [ ] Sin secrets ni tokens reales en el commit
+- [ ] Idempotent or sequentially numbered migration added under `supabase/migrations/`
+- [ ] RLS and `WITH CHECK` policies verified for multi-tenant isolation
+- [ ] No secrets or real tokens included in the commit
