@@ -1,5 +1,5 @@
 begin;
-select plan(43);
+select plan(69);
 
 -- 1. Verify RLS is enabled on all public tables
 select ok(
@@ -239,6 +239,123 @@ select throws_ok(
 );
 select throws_ok($$ update public.audit_logs set action = 'DELETE' $$, '42501', null, 'authenticated users cannot update audit_logs');
 select throws_ok($$ delete from public.audit_logs $$, '42501', null, 'authenticated users cannot delete audit_logs');
+
+-- 8. Side job pay schedules (0026): schema columns, constraints, owner RLS, and shared monthly_balances wave split
+reset role;
+
+select has_column('public', 'side_jobs', 'pay_frequency', 'side_jobs.pay_frequency exists');
+select has_column('public', 'side_jobs', 'pay_day_1', 'side_jobs.pay_day_1 exists');
+select has_column('public', 'side_jobs', 'pay_day_2', 'side_jobs.pay_day_2 exists');
+select has_column('public', 'side_jobs', 'pay_weekday', 'side_jobs.pay_weekday exists');
+select has_column('public', 'side_jobs', 'pay_in_arrears', 'side_jobs.pay_in_arrears exists');
+select has_column('public', 'side_jobs', 'currency', 'side_jobs.currency exists');
+select has_column('public', 'side_jobs', 'is_active', 'side_jobs.is_active exists');
+select has_column('public', 'side_job_entries', 'expected_pay_date', 'side_job_entries.expected_pay_date exists');
+select has_column('public', 'monthly_balances', 'extras_wave1_income', 'monthly_balances.extras_wave1_income exists');
+select has_column('public', 'monthly_balances', 'extras_wave2_income', 'monthly_balances.extras_wave2_income exists');
+
+insert into public.side_jobs
+  (id, user_id, name, client, rate_type, default_rate, pay_frequency, pay_day_1, pay_day_2, pay_weekday, pay_in_arrears, currency, is_active)
+values
+  ('60000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-00000000000a',
+   'Freelance QA', 'Acme', 'hourly', 12000.00, 'biweekly', 1, 16, null, true, 'ARS', true);
+
+insert into public.side_job_entries
+  (id, side_job_id, user_id, entry_date, expected_pay_date, hours, amount, description, currency, collected)
+values
+  ('61000000-0000-0000-0000-000000000001', '60000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-00000000000a',
+   '2026-03-10', '2026-03-16', 2.00, 24000.00, 'Regression suite', 'ARS', true);
+
+insert into public.monthly_balances
+  (user_id, year, month, space_id, expected_salary, q1_income, q2_income, extras_income, extras_wave1_income, extras_wave2_income)
+values
+  ('a0000000-0000-0000-0000-00000000000a', 2026, 3, '50000000-0000-0000-0000-000000000001',
+   1024000.00, 500000.00, 500000.00, 24000.00, 10000.00, 14000.00);
+
+select throws_ok(
+  $$ insert into public.side_jobs (user_id, name, pay_frequency)
+     values ('a0000000-0000-0000-0000-00000000000a', 'Bad freq', 'daily') $$,
+  '23514', null, 'side_jobs rejects invalid pay_frequency'
+);
+select throws_ok(
+  $$ insert into public.side_jobs (user_id, name, pay_weekday)
+     values ('a0000000-0000-0000-0000-00000000000a', 'Bad weekday', 7) $$,
+  '23514', null, 'side_jobs rejects pay_weekday outside 0..6'
+);
+
+-- Owner (alice) reads her own side_jobs, side_job_entries, and monthly_balances wave columns
+select pg_temp.act_as('a0000000-0000-0000-0000-00000000000a', 'alice@example.com');
+select is(
+  (select pay_frequency from public.side_jobs where id = '60000000-0000-0000-0000-000000000001'),
+  'biweekly', 'alice reads her side_jobs pay_frequency'
+);
+select is(
+  (select expected_pay_date from public.side_job_entries where id = '61000000-0000-0000-0000-000000000001'),
+  '2026-03-16'::date, 'alice reads her side_job_entries expected_pay_date'
+);
+select is(
+  (select extras_wave1_income + extras_wave2_income from public.monthly_balances
+   where user_id = 'a0000000-0000-0000-0000-00000000000a' and year = 2026 and month = 3),
+  24000.00::numeric, 'alice reads her monthly_balances extras wave split'
+);
+
+-- Shared space member (carol) cannot read alice's side_jobs/entries, but CAN read shared monthly_balances wave columns
+reset role; select pg_temp.act_as('c0000000-0000-0000-0000-00000000000c', 'carol@example.com');
+select is(
+  (select count(*)::int from public.side_jobs where user_id = 'a0000000-0000-0000-0000-00000000000a'),
+  0, 'carol (shared space viewer) cannot read alice''s side_jobs'
+);
+select is(
+  (select count(*)::int from public.side_job_entries where user_id = 'a0000000-0000-0000-0000-00000000000a'),
+  0, 'carol (shared space viewer) cannot read alice''s side_job_entries'
+);
+select is(
+  (select extras_wave1_income from public.monthly_balances
+   where user_id = 'a0000000-0000-0000-0000-00000000000a' and year = 2026 and month = 3),
+  10000.00::numeric, 'carol (shared space viewer) reads alice''s shared extras_wave1_income'
+);
+select is(
+  (select extras_wave2_income from public.monthly_balances
+   where user_id = 'a0000000-0000-0000-0000-00000000000a' and year = 2026 and month = 3),
+  14000.00::numeric, 'carol (shared space viewer) reads alice''s shared extras_wave2_income'
+);
+select lives_ok(
+  $$ update public.monthly_balances set extras_wave1_income = 999999
+     where user_id = 'a0000000-0000-0000-0000-00000000000a' and year = 2026 and month = 3 $$,
+  'carol updating alice''s shared monthly_balances is a silent no-op'
+);
+
+-- Unrelated tenant (eve) is completely isolated from alice's side_jobs, entries, and monthly_balances
+reset role; select pg_temp.act_as('e0000000-0000-0000-0000-00000000000e', 'eve@example.com');
+select is(
+  (select count(*)::int from public.side_jobs where user_id = 'a0000000-0000-0000-0000-00000000000a'),
+  0, 'eve cannot read alice''s side_jobs'
+);
+select is(
+  (select count(*)::int from public.side_job_entries where user_id = 'a0000000-0000-0000-0000-00000000000a'),
+  0, 'eve cannot read alice''s side_job_entries'
+);
+select is(
+  (select count(*)::int from public.monthly_balances where user_id = 'a0000000-0000-0000-0000-00000000000a'),
+  0, 'eve cannot read alice''s monthly_balances'
+);
+select throws_ok(
+  $$ insert into public.side_jobs (user_id, name, pay_frequency)
+     values ('a0000000-0000-0000-0000-00000000000a', 'Injected job', 'weekly') $$,
+  '42501', null, 'eve cannot insert side_jobs owned by alice'
+);
+select throws_ok(
+  $$ insert into public.side_job_entries (side_job_id, user_id, amount, expected_pay_date)
+     values ('60000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-00000000000a', 100, '2026-03-16') $$,
+  '42501', null, 'eve cannot insert side_job_entries owned by alice'
+);
+
+reset role;
+select is(
+  (select extras_wave1_income from public.monthly_balances
+   where user_id = 'a0000000-0000-0000-0000-00000000000a' and year = 2026 and month = 3),
+  10000.00::numeric, 'alice''s shared monthly_balances extras_wave1_income remained unchanged after carol''s update attempt'
+);
 
 select * from finish();
 rollback;
