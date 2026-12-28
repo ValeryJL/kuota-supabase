@@ -1,5 +1,5 @@
 begin;
-select plan(69);
+select plan(78);
 
 -- 1. Verify RLS is enabled on all public tables
 select ok(
@@ -355,6 +355,60 @@ select is(
   (select extras_wave1_income from public.monthly_balances
    where user_id = 'a0000000-0000-0000-0000-00000000000a' and year = 2026 and month = 3),
   10000.00::numeric, 'alice''s shared monthly_balances extras_wave1_income remained unchanged after carol''s update attempt'
+);
+
+-- 9. Per-month carry-over override (0027): column, JSON object check constraint, and profile RLS
+select has_column('public', 'profiles', 'carry_over_by_month', 'profiles.carry_over_by_month exists');
+
+select throws_ok(
+  $$ update public.profiles set carry_over_by_month = '[1, 2]'::jsonb
+     where id = 'a0000000-0000-0000-0000-00000000000a' $$,
+  '23514', null, 'profiles.carry_over_by_month rejects JSON arrays'
+);
+select throws_ok(
+  $$ update public.profiles set carry_over_by_month = '123'::jsonb
+     where id = 'a0000000-0000-0000-0000-00000000000a' $$,
+  '23514', null, 'profiles.carry_over_by_month rejects JSON scalars'
+);
+
+-- Owner (alice) can update and read her own carry_over_by_month
+select pg_temp.act_as('a0000000-0000-0000-0000-00000000000a', 'alice@example.com');
+select lives_ok(
+  $$ update public.profiles set carry_over_by_month = '{"2026-12": 15000.5}'::jsonb
+     where id = 'a0000000-0000-0000-0000-00000000000a' $$,
+  'alice can update her own carry_over_by_month'
+);
+select is(
+  (select (carry_over_by_month ->> '2026-12')::numeric from public.profiles
+   where id = 'a0000000-0000-0000-0000-00000000000a'),
+  15000.5::numeric, 'alice can read her updated carry_over_by_month'
+);
+
+-- Unrelated tenant (eve) cannot read or update alice's profile
+reset role; select pg_temp.act_as('e0000000-0000-0000-0000-00000000000e', 'eve@example.com');
+select is(
+  (select count(*)::int from public.profiles where id = 'a0000000-0000-0000-0000-00000000000a'),
+  0, 'eve cannot read alice''s profile'
+);
+select lives_ok(
+  $$ update public.profiles set carry_over_by_month = '{"2026-12": 999999}'::jsonb
+     where id = 'a0000000-0000-0000-0000-00000000000a' $$,
+  'eve updating alice''s carry_over_by_month is a silent no-op'
+);
+
+-- Shared space member (bob, editor) cannot update alice's profile
+reset role; select pg_temp.act_as('b0000000-0000-0000-0000-00000000000b', 'bob@example.com');
+select lives_ok(
+  $$ update public.profiles set carry_over_by_month = '{"2026-12": 888888}'::jsonb
+     where id = 'a0000000-0000-0000-0000-00000000000a' $$,
+  'bob (shared space editor) updating alice''s carry_over_by_month is a silent no-op'
+);
+
+reset role;
+select is(
+  (select carry_over_by_month from public.profiles
+   where id = 'a0000000-0000-0000-0000-00000000000a'),
+  '{"2026-12": 15000.5}'::jsonb, 'alice''s carry_over_by_month is unchanged after eve''s and bob''s update attempts'
 );
 
 select * from finish();
